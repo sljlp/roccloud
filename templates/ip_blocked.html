@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}访问受限{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <div class="auth-container" style="max-width:520px">
+        <div class="auth-right" style="flex:none;width:100%;padding:3rem">
+            <div class="auth-form-wrapper" style="max-width:100%;text-align:center">
+                <div style="font-size:3.5rem;color:var(--error);margin-bottom:1rem">
+                    <i class="fas fa-shield-alt"></i>
+                </div>
+                <h2 style="margin-bottom:.5rem">访问受限</h2>
+                <p class="auth-subtitle" style="margin-bottom:1.5rem">
+                    您的 IP 地址 <strong style="color:var(--text)">{{ ip }}</strong> 不在允许访问的范围内。
+                </p>
+                <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:1.5rem">
+                    请联系管理员将您的 IP 地址添加到白名单中。<br>
+                    如果您是管理员，请使用管理员账号登录。
+                </p>
+                <a href="{{ url_for('login') }}" class="btn btn-primary">
+                    <i class="fas fa-sign-in-alt"></i> 前往登录
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

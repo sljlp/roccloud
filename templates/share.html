@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分享 - RocCloud</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="share-page">
+    {% if expired %}
+    <div class="share-card share-expired">
+        <div class="share-icon"><i class="fas fa-clock"></i></div>
+        <h2>链接已过期</h2>
+        <p>此分享链接已失效，请联系分享者重新生成。</p>
+    </div>
+    {% else %}
+    <!-- Passcode Entry -->
+    <div class="share-card" id="passcodeCard">
+        <div class="share-icon"><i class="fas fa-lock"></i></div>
+        <h2>请输入口令</h2>
+        <p>此文件受口令保护，请输入4位口令以访问</p>
+        <div class="passcode-input-group">
+            <input type="text" id="passcodeInput" maxlength="4" placeholder="4位口令" autocomplete="off">
+            <button class="btn btn-primary" id="passcodeSubmit"><i class="fas fa-unlock"></i> 验证</button>
+        </div>
+        <div class="share-error" id="passcodeError" style="display:none"></div>
+    </div>
+
+    <!-- File Content (after verification) -->
+    <div class="share-content" id="shareContent" style="display:none">
+        <header class="share-header">
+            <div class="share-header-left">
+                <i class="fas fa-cloud"></i>
+                <span>RocCloud 分享</span>
+            </div>
+        </header>
+
+        <!-- Single file view -->
+        <div class="share-card" id="singleFileCard" style="display:none">
+            <div class="share-file-info">
+                <i class="fas fa-file share-file-icon" id="shareFileIcon"></i>
+                <div>
+                    <div class="share-file-name" id="shareFileName"></div>
+                    <div class="share-file-meta" id="shareFileMeta"></div>
+                </div>
+            </div>
+            <div style="display:flex;gap:.5rem">
+                <button class="btn btn-primary" id="singlePreviewBtn" style="display:none;flex:1"><i class="fas fa-eye"></i> 在线预览</button>
+                <a class="btn btn-primary" id="singleDownloadBtn" style="flex:1"><i class="fas fa-download"></i> 下载文件</a>
+            </div>
+        </div>
+
+        <!-- Folder view -->
+        <div id="folderView" style="display:none">
+            <div class="share-breadcrumb" id="shareBreadcrumb"></div>
+            <div class="share-batch-bar" id="shareBatchBar" style="display:none">
+                <span id="shareBatchCount"></span>
+                <button class="btn btn-sm btn-primary" id="shareBatchDownload"><i class="fas fa-download"></i> 批量下载</button>
+                <button class="btn btn-sm" id="shareBatchCancel"><i class="fas fa-times"></i> 取消</button>
+            </div>
+            <div class="share-file-list" id="shareFileList"></div>
+        </div>
+
+        <!-- Preview overlay -->
+        <div class="share-preview-overlay" id="sharePreviewOverlay" style="display:none">
+            <div class="share-preview-header">
+                <span class="share-preview-title" id="sharePreviewTitle"></span>
+                <div>
+                    <a class="preview-btn" id="sharePreviewDl" download title="下载"><i class="fas fa-download"></i></a>
+                    <button class="preview-btn" id="sharePreviewClose" title="关闭"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="share-preview-body" id="sharePreviewBody"></div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if not expired %}
+<script>
+(function() {
+    const SHARE_CODE = '{{ share.code }}';
+    const IS_FOLDER = {{ 'true' if share.is_folder else 'false' }};
+    let shareToken = '';
+    let baseFolderPath = '';
+    let currentSubPath = '';
+    let selectedShareIds = new Set();
+
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => document.querySelectorAll(sel);
+
+    function esc(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+    const FILE_ICONS = {
+        image: 'fas fa-file-image', video: 'fas fa-file-video',
+        audio: 'fas fa-file-audio', pdf: 'fas fa-file-pdf',
+        text: 'fas fa-file-code', other: 'fas fa-file',
+    };
+    const PREVIEWABLE = new Set(['image', 'pdf', 'text']);
+
+    function dlUrl(fid) { return `/api/share/${SHARE_CODE}/download/${fid}?token=${encodeURIComponent(shareToken)}`; }
+    function inlineUrl(fid) { return dlUrl(fid) + '&inline=1'; }
+
+    async function openPreview(fid, name, category) {
+        const overlay = $('#sharePreviewOverlay');
+        const body = $('#sharePreviewBody');
+        $('#sharePreviewTitle').textContent = name;
+        $('#sharePreviewDl').href = dlUrl(fid);
+        body.innerHTML = '<div style="text-align:center;padding:3rem;color:#fff"><i class="fas fa-spinner fa-spin fa-2x"></i></div>';
+        overlay.style.display = '';
+
+        if (category === 'image') {
+            body.innerHTML = `<img src="${inlineUrl(fid)}" style="max-width:100%;max-height:80vh;border-radius:8px;display:block;margin:auto">`;
+        } else if (category === 'pdf') {
+            body.innerHTML = `<iframe src="${inlineUrl(fid)}" style="width:100%;height:80vh;border:none;border-radius:8px;background:#fff"></iframe>`;
+        } else if (category === 'text') {
+            try {
+                const resp = await fetch(`/api/share/${SHARE_CODE}/preview/${fid}?token=${encodeURIComponent(shareToken)}`);
+                const d = await resp.json();
+                if (d.content !== undefined) {
+                    body.innerHTML = `<pre class="share-text-preview">${esc(d.content)}</pre>`;
+                } else {
+                    body.innerHTML = `<div style="text-align:center;padding:3rem;color:#fff">${d.error || '无法预览'}</div>`;
+                }
+            } catch {
+                body.innerHTML = '<div style="text-align:center;padding:3rem;color:#fff">加载失败</div>';
+            }
+        }
+    }
+
+    function closePreview() { $('#sharePreviewOverlay').style.display = 'none'; }
+    document.addEventListener('click', e => {
+        if (e.target.id === 'sharePreviewOverlay') closePreview();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePreview(); });
+
+    $('#sharePreviewClose').addEventListener('click', closePreview);
+
+    // Passcode submit
+    $('#passcodeSubmit').addEventListener('click', doVerify);
+    $('#passcodeInput').addEventListener('keydown', e => { if (e.key === 'Enter') doVerify(); });
+    setTimeout(() => $('#passcodeInput').focus(), 200);
+
+    async function doVerify() {
+        const pc = $('#passcodeInput').value.trim();
+        if (pc.length !== 4) { showError('请输入4位口令'); return; }
+        try {
+            const resp = await fetch(`/api/share/${SHARE_CODE}/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ passcode: pc }),
+            });
+            const d = await resp.json();
+            if (!resp.ok) { showError(d.error || '验证失败'); return; }
+            shareToken = d.token;
+            $('#passcodeCard').style.display = 'none';
+            $('#shareContent').style.display = '';
+            if (d.is_folder) {
+                baseFolderPath = d.folder_path || '';
+                $('#folderView').style.display = '';
+                loadShareFolder('');
+            } else {
+                $('#singleFileCard').style.display = '';
+                const f = d.file;
+                $('#shareFileName').textContent = f.name;
+                $('#shareFileMeta').textContent = f.size;
+                $('#shareFileIcon').className = (FILE_ICONS[f.category] || FILE_ICONS.other) + ' share-file-icon';
+                $('#singleDownloadBtn').href = dlUrl(f.id);
+                if (PREVIEWABLE.has(f.category)) {
+                    const btn = $('#singlePreviewBtn');
+                    btn.style.display = '';
+                    btn.addEventListener('click', () => openPreview(f.id, f.name, f.category));
+                }
+            }
+        } catch { showError('网络错误'); }
+    }
+
+    function showError(msg) {
+        const el = $('#passcodeError');
+        el.textContent = msg;
+        el.style.display = '';
+    }
+
+    // Folder browsing
+    async function loadShareFolder(sub) {
+        currentSubPath = sub;
+        const resp = await fetch(`/api/share/${SHARE_CODE}/files?token=${encodeURIComponent(shareToken)}&sub=${encodeURIComponent(sub)}`);
+        const d = await resp.json();
+        if (!resp.ok) return;
+        renderShareBreadcrumb(d.current_folder, d.base_folder);
+        renderShareFiles(d.folders, d.files);
+        selectedShareIds.clear();
+        updateShareBatchBar();
+    }
+
+    function renderShareBreadcrumb(current, base) {
+        const bc = $('#shareBreadcrumb');
+        const rel = base ? (current.startsWith(base) ? current.slice(base.length).replace(/^\//, '') : '') : current;
+        let html = `<span class="share-bc-item" data-sub=""><i class="fas fa-folder-open"></i> 根目录</span>`;
+        if (rel) {
+            const parts = rel.split('/');
+            let path = '';
+            for (const p of parts) {
+                path = path ? `${path}/${p}` : p;
+                html += ` <i class="fas fa-chevron-right share-bc-sep"></i> <span class="share-bc-item" data-sub="${esc(path)}">${esc(p)}</span>`;
+            }
+        }
+        bc.innerHTML = html;
+        bc.querySelectorAll('.share-bc-item').forEach(item => {
+            item.addEventListener('click', () => loadShareFolder(item.dataset.sub));
+        });
+    }
+
+    function renderShareFiles(folders, files) {
+        const list = $('#shareFileList');
+        let html = '';
+        for (const fo of folders) {
+            const sub = currentSubPath ? `${currentSubPath}/${fo.name}` : fo.name;
+            html += `<div class="share-row share-folder-row" data-sub="${esc(sub)}">
+                <div class="share-row-icon"><i class="fas fa-folder"></i></div>
+                <div class="share-row-name">${esc(fo.name)}</div>
+                <div class="share-row-size">—</div>
+                <div class="share-row-action"></div>
+            </div>`;
+        }
+        for (const f of files) {
+            const icon = FILE_ICONS[f.category] || FILE_ICONS.other;
+            const canPreview = PREVIEWABLE.has(f.category);
+            html += `<div class="share-row share-file-row" data-fid="${f.id}" data-name="${esc(f.name)}" data-category="${f.category}">
+                <div class="share-row-check"><input type="checkbox" class="share-check" data-fid="${f.id}"></div>
+                <div class="share-row-icon"><i class="${icon}"></i></div>
+                <div class="share-row-name">${esc(f.name)}</div>
+                <div class="share-row-size">${f.human_size}</div>
+                <div class="share-row-action">
+                    ${canPreview ? `<button class="btn btn-sm share-preview-btn" data-fid="${f.id}" title="预览"><i class="fas fa-eye"></i></button>` : ''}
+                    <a href="${dlUrl(f.id)}" class="btn btn-sm"><i class="fas fa-download"></i></a>
+                </div>
+            </div>`;
+        }
+        if (!folders.length && !files.length) {
+            html = '<div class="share-empty"><i class="fas fa-folder-open"></i> 此目录为空</div>';
+        }
+        list.innerHTML = html;
+
+        list.querySelectorAll('.share-folder-row').forEach(row => {
+            row.addEventListener('click', () => loadShareFolder(row.dataset.sub));
+        });
+        list.querySelectorAll('.share-preview-btn').forEach(btn => {
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                const row = btn.closest('.share-file-row');
+                openPreview(parseInt(row.dataset.fid), row.dataset.name, row.dataset.category);
+            });
+        });
+        list.querySelectorAll('.share-file-row').forEach(row => {
+            if (PREVIEWABLE.has(row.dataset.category)) {
+                row.querySelector('.share-row-name').style.cursor = 'pointer';
+                row.querySelector('.share-row-name').addEventListener('click', () => {
+                    openPreview(parseInt(row.dataset.fid), row.dataset.name, row.dataset.category);
+                });
+            }
+        });
+        list.querySelectorAll('.share-check').forEach(cb => {
+            cb.addEventListener('click', e => e.stopPropagation());
+            cb.addEventListener('change', () => {
+                const fid = parseInt(cb.dataset.fid);
+                if (cb.checked) selectedShareIds.add(fid);
+                else selectedShareIds.delete(fid);
+                updateShareBatchBar();
+            });
+        });
+    }
+
+    function updateShareBatchBar() {
+        const bar = $('#shareBatchBar');
+        if (selectedShareIds.size > 0) {
+            bar.style.display = '';
+            $('#shareBatchCount').textContent = `已选 ${selectedShareIds.size} 个文件`;
+        } else {
+            bar.style.display = 'none';
+        }
+    }
+
+    if ($('#shareBatchDownload')) {
+        $('#shareBatchDownload').addEventListener('click', () => {
+            selectedShareIds.forEach(fid => {
+                const a = document.createElement('a');
+                a.href = `/api/share/${SHARE_CODE}/download/${fid}?token=${encodeURIComponent(shareToken)}`;
+                a.download = '';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            });
+        });
+    }
+
+    if ($('#shareBatchCancel')) {
+        $('#shareBatchCancel').addEventListener('click', () => {
+            selectedShareIds.clear();
+            $$('.share-check').forEach(cb => cb.checked = false);
+            updateShareBatchBar();
+        });
+    }
+})();
+</script>
+{% endif %}
+</body>
+</html>

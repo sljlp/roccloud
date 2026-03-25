@@ -1,0 +1,22 @@
+# User data
+instance/
+static/uploads/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+
+# Backups & sensitive files
+*.bak
+*.tar.gz
+ssl/
+.secret_key
+
+# Database
+*.db
+
+# OS
+.DS_Store
+Thumbs.db

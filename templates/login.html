@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+    <div class="auth-page-inner">
+    <div class="auth-container">
+        <div class="auth-left">
+            <div class="auth-brand">
+                <i class="fas fa-cloud"></i>
+                <h1>RocCloud</h1>
+                <p>安全、快速的个人云存储</p>
+            </div>
+            <div class="auth-features">
+                <div class="feature-item">
+                    <i class="fas fa-lock"></i>
+                    <span>安全加密存储</span>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-share-alt"></i>
+                    <span>多设备同时登录</span>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-bolt"></i>
+                    <span>极速上传下载</span>
+                </div>
+            </div>
+        </div>
+        <div class="auth-right">
+            <div class="auth-form-wrapper">
+                <div class="auth-tabs">
+                    <button class="auth-tab active" data-tab="login">登录</button>
+                    <button class="auth-tab" data-tab="register">注册</button>
+                    <button class="auth-tab" data-tab="forgot">找回密码</button>
+                </div>
+
+                <div class="tab-content active" id="tab-login">
+                    <form method="POST" action="{{ url_for('login') }}">
+                        <input type="hidden" name="action" value="login">
+                        <div class="form-group">
+                            <label>用户名 / 邮箱</label>
+                            <div class="input-icon">
+                                <i class="fas fa-user"></i>
+                                <input type="text" name="username" placeholder="请输入用户名或邮箱" required autofocus>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>密码</label>
+                            <div class="input-icon">
+                                <i class="fas fa-lock"></i>
+                                <input type="password" name="password" placeholder="请输入密码" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-sign-in-alt"></i> 登录
+                        </button>
+                    </form>
+                    <div style="text-align:center;margin-top:.75rem">
+                        <a href="#" class="auth-link" data-switch-tab="forgot" style="font-size:.82rem;color:var(--text-muted)">忘记密码？</a>
+                    </div>
+                </div>
+
+                <div class="tab-content" id="tab-register">
+                    <form method="POST" action="{{ url_for('login') }}">
+                        <input type="hidden" name="action" value="register">
+                        <div class="form-group">
+                            <label>用户名</label>
+                            <div class="input-icon">
+                                <i class="fas fa-user"></i>
+                                <input type="text" name="username" placeholder="请输入用户名" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>邮箱</label>
+                            <div class="input-icon">
+                                <i class="fas fa-envelope"></i>
+                                <input type="email" name="email" id="regEmail" placeholder="请输入邮箱" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>邮箱验证码</label>
+                            <div class="code-input-row">
+                                <div class="input-icon" style="flex:1">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <input type="text" name="code" maxlength="6" placeholder="6位验证码" required>
+                                </div>
+                                <button type="button" class="btn btn-send-code" data-email-input="regEmail" data-purpose="register">发送验证码</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>密码</label>
+                            <div class="input-icon">
+                                <i class="fas fa-lock"></i>
+                                <input type="password" name="password" placeholder="至少6位密码" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-user-plus"></i> 注册
+                        </button>
+                    </form>
+                </div>
+
+                <div class="tab-content" id="tab-forgot">
+                    <form id="forgotForm">
+                        <div class="form-group">
+                            <label>注册邮箱</label>
+                            <div class="input-icon">
+                                <i class="fas fa-envelope"></i>
+                                <input type="email" id="forgotEmail" placeholder="请输入注册时的邮箱" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>验证码</label>
+                            <div class="code-input-row">
+                                <div class="input-icon" style="flex:1">
+                                    <i class="fas fa-shield-alt"></i>
+                                    <input type="text" id="forgotCode" maxlength="6" placeholder="6位验证码" required>
+                                </div>
+                                <button type="button" class="btn btn-send-code" data-email-input="forgotEmail" data-purpose="reset">发送验证码</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>新密码</label>
+                            <div class="input-icon">
+                                <i class="fas fa-lock"></i>
+                                <input type="password" id="forgotPassword" placeholder="至少6位新密码" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-block">
+                            <i class="fas fa-key"></i> 重置密码
+                        </button>
+                    </form>
+                    <div style="text-align:center;margin-top:.75rem">
+                        <a href="#" class="auth-link" data-switch-tab="login" style="font-size:.82rem;color:var(--text-muted)">返回登录</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+    <div class="beian-info">
+        <span>鲁ICP备2026013103号-1</span>
+        <span class="beian-sep">·</span>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">工信部ICP备案查询</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% endblock %}

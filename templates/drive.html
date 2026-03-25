@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% block title %}我的云盘{% endblock %}
+
+{% block content %}
+<div class="drive-layout">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-cloud"></i>
+            <span>RocCloud</span>
+        </div>
+
+        <div class="sidebar-actions">
+            <button class="btn btn-primary btn-block" id="btnUpload">
+                <i class="fas fa-cloud-upload-alt"></i> 上传文件
+            </button>
+            <input type="file" id="fileInput" multiple hidden>
+        </div>
+
+        <nav class="sidebar-nav">
+            <a href="#" class="nav-item active" id="navAll" data-folder="" data-view="folder">
+                <i class="fas fa-home"></i> 全部文件
+            </a>
+        </nav>
+
+        <div class="sidebar-section">
+            <div class="section-header">
+                <span><i class="fas fa-th-large"></i> 文件分类</span>
+            </div>
+            <div class="category-list" id="categoryList">
+                <a href="#" class="nav-item category-item" data-category="image">
+                    <i class="fas fa-file-image" style="color:#f59e0b"></i>
+                    <span>图片</span>
+                    <span class="category-count" id="countImage">0</span>
+                </a>
+                <a href="#" class="nav-item category-item" data-category="video">
+                    <i class="fas fa-file-video" style="color:#ef4444"></i>
+                    <span>视频</span>
+                    <span class="category-count" id="countVideo">0</span>
+                </a>
+                <a href="#" class="nav-item category-item" data-category="audio">
+                    <i class="fas fa-file-audio" style="color:#8b5cf6"></i>
+                    <span>音频</span>
+                    <span class="category-count" id="countAudio">0</span>
+                </a>
+                <a href="#" class="nav-item category-item" data-category="pdf">
+                    <i class="fas fa-file-pdf" style="color:#dc2626"></i>
+                    <span>PDF 文档</span>
+                    <span class="category-count" id="countPdf">0</span>
+                </a>
+                <a href="#" class="nav-item category-item" data-category="text">
+                    <i class="fas fa-file-code" style="color:#3b82f6"></i>
+                    <span>文本/代码</span>
+                    <span class="category-count" id="countText">0</span>
+                </a>
+                <a href="#" class="nav-item category-item" data-category="other">
+                    <i class="fas fa-file" style="color:#64748b"></i>
+                    <span>其他</span>
+                    <span class="category-count" id="countOther">0</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="category-list">
+                <a href="#" class="nav-item" id="navMyShares">
+                    <i class="fas fa-share-alt" style="color:#8b5cf6"></i>
+                    <span>我的分享</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <div class="section-header">
+                <span><i class="fas fa-folder"></i> 文件夹</span>
+                <button class="btn-icon btn-icon-sm" id="btnNewFolder" title="新建文件夹">
+                    <i class="fas fa-plus"></i>
+                </button>
+            </div>
+            <div class="folder-tree" id="folderTree"></div>
+        </div>
+
+        <div style="flex:1"></div>
+
+        <div class="sidebar-nav" style="padding-bottom:.5rem">
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('admin') }}" class="nav-item">
+                <i class="fas fa-shield-alt"></i> 管理后台
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="sidebar-user">
+            <div class="user-info">
+                <div class="user-avatar">
+                    <i class="fas fa-user"></i>
+                </div>
+                <div class="user-details">
+                    <span class="user-name">{{ current_user.username }}</span>
+                    <span class="user-email">{{ current_user.email }}</span>
+                </div>
+            </div>
+            <a href="{{ url_for('logout') }}" class="btn-icon" title="退出登录">
+                <i class="fas fa-sign-out-alt"></i>
+            </a>
+        </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <main class="main-content">
+        <header class="content-header">
+            <div class="header-left">
+                <button class="btn-icon sidebar-toggle" id="sidebarToggle">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="breadcrumb" id="breadcrumb">
+                    <a href="#" data-folder="">全部文件</a>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="search-box" id="driveSearchBox">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="driveSearch" placeholder="搜索文件名...">
+                    <button class="search-clear" id="driveSearchClear" style="display:none">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="sort-control" id="sortControl">
+                    <select class="sort-select" id="sortField">
+                        <option value="name">名称</option>
+                        <option value="uploaded_at" selected>上传时间</option>
+                        <option value="size">大小</option>
+                        <option value="category">类型</option>
+                    </select>
+                    <button class="sort-dir-btn" id="sortDirBtn" title="切换升序/降序">
+                        <i class="fas fa-sort-amount-down"></i>
+                    </button>
+                </div>
+                <div class="view-toggle" id="viewToggle">
+                    <button class="view-btn active" data-mode="grid" title="网格视图">
+                        <i class="fas fa-th"></i>
+                    </button>
+                    <button class="view-btn" data-mode="list" title="列表视图">
+                        <i class="fas fa-list"></i>
+                    </button>
+                </div>
+                <button class="btn btn-sm" id="btnSelectMode">
+                    <i class="fas fa-check-square"></i> 批量选择
+                </button>
+            </div>
+        </header>
+
+        <div class="file-area" id="fileArea">
+            <div class="file-grid" id="fileGrid"></div>
+            <div class="empty-state" id="emptyState" style="display:none">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <p>拖动文件到此处或点击上传文件</p>
+            </div>
+            <div class="select-box" id="selectBox"></div>
+        </div>
+
+        <!-- Batch Toolbar -->
+        <div class="batch-toolbar" id="batchToolbar" style="display:none">
+            <div class="batch-info">
+                <span id="batchCount">已选 0 个文件</span>
+                <button class="btn btn-sm" id="btnSelectAll">全选</button>
+            </div>
+            <div class="batch-actions">
+                <button class="btn btn-sm" id="btnBatchMove">
+                    <i class="fas fa-folder-open"></i> 移动到
+                </button>
+                <button class="btn btn-sm btn-danger" id="btnBatchDelete">
+                    <i class="fas fa-trash"></i> 批量删除
+                </button>
+                <button class="btn btn-sm" id="btnCancelSelect">取消</button>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Move Modal -->
+<div class="modal" id="moveModal">
+    <div class="modal-overlay"></div>
+    <div class="modal-content" style="max-width:420px">
+        <div class="modal-header">
+            <h3>移动到文件夹</h3>
+            <button class="btn-icon modal-close" data-modal="moveModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" style="flex-direction:column;gap:1rem">
+            <div class="move-folder-list" id="moveFolderList"></div>
+            <div class="form-group" style="margin:0">
+                <input type="text" id="moveFolderInput" placeholder="或输入新文件夹路径">
+            </div>
+            <button class="btn btn-primary btn-block" id="moveConfirm">
+                <i class="fas fa-check"></i> 确认移动
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Rename Modal -->
+<div class="modal" id="renameModal">
+    <div class="modal-overlay"></div>
+    <div class="modal-content" style="max-width:400px">
+        <div class="modal-header">
+            <h3>重命名</h3>
+            <button class="btn-icon modal-close" data-modal="renameModal">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body" style="flex-direction:column;gap:1rem">
+            <div class="form-group" style="margin:0">
+                <input type="text" id="renameInput" placeholder="输入新文件名">
+            </div>
+            <button class="btn btn-primary btn-block" id="renameConfirm">
+                <i class="fas fa-save"></i> 确认
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Context Menu -->
+<div class="context-menu" id="contextMenu" style="display:none">
+    <div class="context-item" data-action="preview"><i class="fas fa-eye"></i> 预览</div>
+    <div class="context-item" data-action="download"><i class="fas fa-download"></i> 下载</div>
+    <div class="context-item" data-action="locate" id="ctxLocate" style="display:none"><i class="fas fa-crosshairs"></i> 定位到所在目录</div>
+    <div class="context-item" data-action="rename"><i class="fas fa-edit"></i> 重命名</div>
+    <div class="context-item" data-action="move"><i class="fas fa-folder-open"></i> 移动到</div>
+    <div class="context-item" data-action="share"><i class="fas fa-share-alt"></i> 分享</div>
+    <div class="context-divider"></div>
+    <div class="context-item danger" data-action="delete"><i class="fas fa-trash"></i> 删除</div>
+</div>
+
+<!-- Folder Context Menu -->
+<div class="context-menu" id="folderContextMenu" style="display:none">
+    <div class="context-item" data-action="renameFolder"><i class="fas fa-edit"></i> 重命名</div>
+    <div class="context-item" data-action="shareFolder"><i class="fas fa-share-alt"></i> 分享</div>
+    <div class="context-divider"></div>
+    <div class="context-item danger" data-action="deleteFolder"><i class="fas fa-trash"></i> 删除</div>
+</div>
+
+<!-- Share Locate Context Menu -->
+<div class="context-menu" id="shareLocateMenu" style="display:none">
+    <div class="context-item" id="shareLocateBtn"><i class="fas fa-crosshairs"></i> 定位到所在目录</div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal" id="shareModal">
+    <div class="modal-overlay" id="shareOverlay"></div>
+    <div class="modal-content" style="max-width:420px">
+        <div class="modal-header">
+            <h3><i class="fas fa-share-alt"></i> 创建分享链接</h3>
+            <button class="btn-icon modal-close" id="shareClose"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" style="flex-direction:column;align-items:stretch;gap:1rem">
+            <div class="share-target" id="shareTarget"></div>
+            <div class="form-group" style="margin:0">
+                <label>有效时间</label>
+                <div class="share-expire-row">
+                    <input type="number" id="shareExpireVal" value="60" min="1" style="width:80px">
+                    <select id="shareExpireUnit">
+                        <option value="1">分钟</option>
+                        <option value="60" selected>小时</option>
+                        <option value="1440">天</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-block" id="shareConfirm"><i class="fas fa-link"></i> 生成链接</button>
+            <div class="share-result" id="shareResult" style="display:none">
+                <div class="share-link-box">
+                    <input type="text" id="shareLinkInput" readonly>
+                    <button class="btn btn-sm" id="shareCopyBtn"><i class="fas fa-copy"></i> 复制</button>
+                </div>
+                <div class="share-meta" id="shareExpireInfo"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Renew Share Modal -->
+<div class="modal" id="renewModal">
+    <div class="modal-overlay" id="renewOverlay"></div>
+    <div class="modal-content" style="max-width:360px">
+        <div class="modal-header">
+            <h3><i class="fas fa-clock"></i> 重设有效期</h3>
+            <button class="btn-icon modal-close" id="renewClose"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="modal-body" style="flex-direction:column;align-items:stretch;gap:1rem">
+            <div class="form-group" style="margin:0">
+                <label>新的有效时间</label>
+                <div class="share-expire-row">
+                    <input type="number" id="renewExpireVal" value="60" min="0" style="width:80px">
+                    <select id="renewExpireUnit">
+                        <option value="1">分钟</option>
+                        <option value="60" selected>小时</option>
+                        <option value="1440">天</option>
+                    </select>
+                </div>
+                <span style="font-size:.78rem;color:var(--text-muted);margin-top:.35rem;display:block">设为 0 可暂停分享，不会删除记录，随时可恢复</span>
+            </div>
+            <button class="btn btn-primary btn-block" id="renewConfirm"><i class="fas fa-check"></i> 确认更新</button>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="preview-overlay" id="previewOverlay" style="display:none">
+    <div class="preview-header">
+        <div class="preview-title" id="previewTitle"></div>
+        <div class="preview-actions">
+            <button class="preview-btn" id="previewPrev" title="上一个"><i class="fas fa-chevron-left"></i></button>
+            <button class="preview-btn" id="previewNext" title="下一个"><i class="fas fa-chevron-right"></i></button>
+            <a class="preview-btn" id="previewDownload" download title="下载"><i class="fas fa-download"></i></a>
+            <button class="preview-btn" id="previewClose" title="关闭"><i class="fas fa-times"></i></button>
+        </div>
+    </div>
+    <div class="preview-body" id="previewBody"></div>
+</div>
+
+<!-- Upload Progress Overlay -->
+<div class="upload-overlay" id="uploadOverlay">
+    <div class="upload-progress-card">
+        <div class="upload-progress-header">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <span id="uploadTitle">上传中...</span>
+        </div>
+        <div class="upload-file-name" id="uploadFileName"></div>
+        <div class="upload-progress-bar-wrap">
+            <div class="upload-progress-bar" id="uploadProgressBar"></div>
+        </div>
+        <div class="upload-progress-info">
+            <span id="uploadPercent">0%</span>
+            <span id="uploadSpeed"></span>
+            <span id="uploadLoaded"></span>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/drive.js') }}"></script>
+{% endblock %}
